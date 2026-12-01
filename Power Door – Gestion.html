@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Power Door – Gestion</title>
+<style>
+:root{--bg:#f5f6f8;--card:#fff;--tx:#1b1f24;--mu:#667;--pr:#1d4ed8;--ok:#15803d;--ko:#b91c1c;--bd:#dde1e7;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#12151a;--card:#1b2027;--tx:#eef0f3;--mu:#9aa4b2;--pr:#6b93ff;--ok:#4ade80;--ko:#f87171;--bd:#2c333d;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--tx)}
+header{padding:14px 16px;font-weight:700;font-size:18px;background:var(--card);border-bottom:1px solid var(--bd)}
+nav{display:flex;gap:6px;padding:8px;overflow-x:auto}
+nav button{flex:1;padding:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:8px;font-size:14px;white-space:nowrap}
+nav button.on{background:var(--pr);color:#fff;border-color:var(--pr)}
+main{padding:8px 12px 40px;max-width:900px;margin:auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px;margin:8px 0}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.kpi small{color:var(--mu);display:block}.kpi b{font-size:20px}
+input,select{width:100%;padding:10px;margin:4px 0;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font-size:16px}
+.btn{padding:10px 14px;border:0;border-radius:8px;background:var(--pr);color:#fff;font-size:15px}
+.btn.g{background:transparent;color:var(--ko);border:1px solid var(--bd)}
+.row{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.ok{color:var(--ok)}.ko{color:var(--ko)}.mu{color:var(--mu);font-size:13px}
+.wrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<header>🚪 Power Door – Gestion (Bunia)</header>
+<nav id="nav"></nav>
+<main id="app"></main>
+<script>
+var KEY='powerdoor_v1',D={commandes:[],achats:[]},tab='tb',devise='USD';
+try{var s=localStorage.getItem(KEY);if(s)D=JSON.parse(s)}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(D))}catch(e){}}
+function m(n){return (n||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' '+devise}
+function id(){return Date.now()+''+Math.floor(Math.random()*999)}
+function recu(c){return c.paiements.reduce(function(a,p){return a+p.montant},0)}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+var TABS=[['tb','Tableau de bord'],['cm','Commandes'],['ac','Achats'],['sv','Sauvegarde']];
+function nav(){document.getElementById('nav').innerHTML=TABS.map(function(t){return '<button class="'+(t[0]==tab?'on':'')+'" onclick="tab=\''+t[0]+'\';render()">'+t[1]+'</button>'}).join('')}
+function render(){nav();var a=document.getElementById('app');a[{tb:'tb',cm:'cm',ac:'ac',sv:'sv'}[tab]]=0;a.innerHTML=({tb:vTb,cm:vCm,ac:vAc,sv:vSv})[tab]()}
+function vTb(){
+ var tot=0,rec=0;D.commandes.forEach(function(c){tot+=c.total;rec+=recu(c)});
+ var ach=D.achats.reduce(function(a,x){return a+x.montant},0);
+ var rest=tot-rec,marge=rec-ach;
+ var imp=D.commandes.filter(function(c){return c.total-recu(c)>0.005});
+ return '<div class="kpis">'+
+ '<div class="card kpi"><small>Total commandes</small><b>'+m(tot)+'</b></div>'+
+ '<div class="card kpi"><small>Argent reçu</small><b class="ok">'+m(rec)+'</b></div>'+
+ '<div class="card kpi"><small>Reste à recevoir</small><b class="ko">'+m(rest)+'</b></div>'+
+ '<div class="card kpi"><small>Achats matériel</small><b>'+m(ach)+'</b></div>'+
+ '<div class="card kpi"><small>Solde (reçu − achats)</small><b class="'+(marge>=0?'ok':'ko')+'">'+m(marge)+'</b></div></div>'+
+ '<div class="card"><b>Clients avec solde impayé ('+imp.length+')</b>'+(imp.map(function(c){return '<div class="row"><span>'+esc(c.client)+'</span><span class="ko">'+m(c.total-recu(c))+'</span></div>'}).join('')||'<div class="mu">Aucun</div>')+'</div>'}
+function vCm(){
+ return '<div class="card"><b>Nouvelle commande</b><input id="cc" placeholder="Nom du client"><input id="cd" placeholder="Description (ex : porte métallique)"><input id="ct" type="number" inputmode="decimal" placeholder="Montant total"><button class="btn" onclick="addC()">Ajouter</button></div>'+
+ D.commandes.slice().reverse().map(function(c){var r=recu(c),s=c.total-r;
+ return '<div class="card"><div class="row"><b>'+esc(c.client)+'</b><span class="mu">'+esc(c.date)+'</span></div><div class="mu">'+esc(c.desc)+'</div>'+
+ '<div class="row"><span>Total : '+m(c.total)+'</span><span class="ok">Reçu : '+m(r)+'</span></div>'+
+ '<div class="row"><b class="'+(s>0.005?'ko':'ok')+'">Reste : '+m(s)+'</b></div>'+
+ c.paiements.map(function(p){return '<div class="mu">• '+esc(p.date)+' : '+m(p.montant)+'</div>'}).join('')+
+ '<div class="row" style="margin-top:6px"><input id="p'+c.id+'" type="number" inputmode="decimal" placeholder="Paiement reçu"><button class="btn" onclick="pay(\''+c.id+'\')">+</button><button class="btn g" onclick="delC(\''+c.id+'\')">🗑</button></div></div>'}).join('')}
+function vAc(){
+ return '<div class="card"><b>Nouvel achat de matériel</b><input id="ai" placeholder="Article (ex : tôle, soudure)"><input id="af" placeholder="Fournisseur (facultatif)"><input id="am" type="number" inputmode="decimal" placeholder="Montant"><button class="btn" onclick="addA()">Ajouter</button></div>'+
+ D.achats.slice().reverse().map(function(x){return '<div class="card row"><div><b>'+esc(x.article)+'</b><div class="mu">'+esc(x.date)+' '+esc(x.fournisseur||'')+'</div></div><div><b>'+m(x.montant)+'</b> <button class="btn g" onclick="delA(\''+x.id+'\')">🗑</button></div></div>'}).join('')}
+function vSv(){
+ return '<div class="card"><b>Devise</b><select onchange="devise=this.value;render()"><option>USD</option><option>CDF</option><option>EUR</option></select></div>'+
+ '<div class="card"><b>Sauvegarde</b><div class="mu">Les données restent sur cet appareil. Exportez régulièrement.</div><button class="btn" onclick="exp()">Exporter (fichier)</button><p><input type="file" id="imp" accept=".json" onchange="imp(event)"></p></div>'}
+function addC(){var c=cc.value.trim(),t=parseFloat(ct.value);if(!c||!(t>0))return alert('Client et montant requis');D.commandes.push({id:id(),client:c,desc:cd.value.trim(),total:t,date:new Date().toLocaleDateString('fr-FR'),paiements:[]});save();render()}
+function pay(i){var v=parseFloat(document.getElementById('p'+i).value);if(!(v>0))return;D.commandes.forEach(function(c){if(c.id==i)c.paiements.push({montant:v,date:new Date().toLocaleDateString('fr-FR')})});save();render()}
+function delC(i){if(confirm('Supprimer cette commande ?')){D.commandes=D.commandes.filter(function(c){return c.id!=i});save();render()}}
+function addA(){var a=ai.value.trim(),v=parseFloat(am.value);if(!a||!(v>0))return alert('Article et montant requis');D.achats.push({id:id(),article:a,fournisseur:af.value.trim(),montant:v,date:new Date().toLocaleDateString('fr-FR')});save();render()}
+function delA(i){if(confirm('Supprimer cet achat ?')){D.achats=D.achats.filter(function(x){return x.id!=i});save();render()}}
+function exp(){var b=new Blob([JSON.stringify(D)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='power-door-sauvegarde.json';a.click()}
+function imp(e){var f=e.target.files[0];if(!f)return;var r=new FileReader();r.onload=function(){try{D=JSON.parse(r.result);save();render()}catch(x){alert('Fichier invalide')}};r.readAsText(f)}
+render();
+</script>
+</body>
+</html>
